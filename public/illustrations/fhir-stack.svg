@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
+  <rect width="200" height="200" fill="#0d1529"/>
+  <g font="600 10px system-ui" fill="#cbd5e1">
+    <rect x="30" y="30" width="140" height="22" rx="4" fill="#1a2641" stroke="#1ba89f" stroke-opacity="0.3"/>
+    <text x="40" y="45">Patient</text>
+    <rect x="30" y="58" width="140" height="22" rx="4" fill="#1a2641" stroke="#1ba89f" stroke-opacity="0.3"/>
+    <text x="40" y="73">Condition</text>
+    <rect x="30" y="86" width="140" height="22" rx="4" fill="#1a2641" stroke="#1ba89f" stroke-opacity="0.3"/>
+    <text x="40" y="101">Observation</text>
+    <rect x="30" y="114" width="140" height="22" rx="4" fill="#1a2641" stroke="#1ba89f" stroke-opacity="0.3"/>
+    <text x="40" y="129">MedicationRequest</text>
+    <rect x="30" y="142" width="140" height="22" rx="4" fill="#1a2641" stroke="#1ba89f" stroke-opacity="0.3"/>
+    <text x="40" y="157">AllergyIntolerance</text>
+  </g>
+</svg>

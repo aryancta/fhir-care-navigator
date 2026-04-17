@@ -1,0 +1,808 @@
+import type { FHIRBundle, FHIRResource } from '@/types/fhir';
+import type { ScenarioPreset } from '@/types/scenario';
+
+export interface SyntheticPatient {
+  id: string;
+  mrn: string;
+  firstName: string;
+  lastName: string;
+  dob: string;
+  sex: string;
+  riskLevel: 'low' | 'moderate' | 'high';
+  lastEncounterDate: string;
+  primaryCondition: string;
+  bundle: FHIRBundle;
+}
+
+const nowMinus = (days: number) =>
+  new Date(Date.now() - days * 24 * 3600 * 1000).toISOString();
+
+const meta = (daysAgo: number) => ({
+  lastUpdated: nowMinus(daysAgo),
+  versionId: '1',
+});
+
+function bundleFor(patientId: string, resources: FHIRResource[]): FHIRBundle {
+  return {
+    resourceType: 'Bundle',
+    type: 'collection',
+    entry: resources.map((resource) => ({ resource })),
+  };
+}
+
+/* -----------------------------------------------------------
+   Patient 1 — Eleanor Park, moderate-risk diabetic w/ HTN
+   ----------------------------------------------------------- */
+const eleanor: SyntheticPatient = (() => {
+  const pid = 'pt-eleanor-park';
+  const resources: FHIRResource[] = [
+    {
+      resourceType: 'Patient',
+      id: 'pt-eleanor-park',
+      meta: meta(2),
+      name: [{ family: 'Park', given: ['Eleanor', 'M'], use: 'official' }],
+      gender: 'female',
+      birthDate: '1958-04-12',
+      identifier: [{ system: 'mrn', value: 'MRN-10042' }],
+      telecom: [{ system: 'phone', value: '555-0142', use: 'home' }],
+      address: [{ line: ['42 Linden Ave'], city: 'Boston', state: 'MA', postalCode: '02118' }],
+    },
+    {
+      resourceType: 'Condition',
+      id: 'cond-dm2',
+      meta: meta(120),
+      clinicalStatus: { coding: [{ code: 'active', display: 'Active' }] },
+      verificationStatus: { coding: [{ code: 'confirmed' }] },
+      code: {
+        text: 'Type 2 Diabetes Mellitus',
+        coding: [{ system: 'http://snomed.info/sct', code: '44054006', display: 'Type 2 diabetes mellitus' }],
+      },
+      onsetDateTime: '2016-06-20',
+      recordedDate: '2016-06-21',
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'Condition',
+      id: 'cond-htn',
+      meta: meta(90),
+      clinicalStatus: { coding: [{ code: 'active', display: 'Active' }] },
+      code: {
+        text: 'Essential Hypertension',
+        coding: [{ system: 'http://snomed.info/sct', code: '59621000', display: 'Essential hypertension' }],
+      },
+      onsetDateTime: '2014-01-10',
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'Condition',
+      id: 'cond-ckd',
+      meta: meta(30),
+      clinicalStatus: { coding: [{ code: 'active' }] },
+      code: { text: 'Chronic Kidney Disease, stage 3', coding: [{ code: '433144002' }] },
+      onsetDateTime: '2022-10-04',
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'Observation',
+      id: 'obs-a1c-recent',
+      meta: meta(14),
+      status: 'final',
+      category: [{ coding: [{ code: 'laboratory' }] }],
+      code: { text: 'Hemoglobin A1c', coding: [{ system: 'http://loinc.org', code: '4548-4', display: 'Hemoglobin A1c/Hemoglobin.total in Blood' }] },
+      effectiveDateTime: nowMinus(14),
+      valueQuantity: { value: 9.1, unit: '%' },
+      interpretation: [{ coding: [{ code: 'H', display: 'High' }] }],
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'Observation',
+      id: 'obs-a1c-prior',
+      meta: meta(120),
+      status: 'final',
+      code: { text: 'Hemoglobin A1c', coding: [{ code: '4548-4' }] },
+      effectiveDateTime: nowMinus(120),
+      valueQuantity: { value: 8.3, unit: '%' },
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'Observation',
+      id: 'obs-a1c-prior2',
+      meta: meta(220),
+      status: 'final',
+      code: { text: 'Hemoglobin A1c', coding: [{ code: '4548-4' }] },
+      effectiveDateTime: nowMinus(220),
+      valueQuantity: { value: 7.6, unit: '%' },
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'Observation',
+      id: 'obs-bp',
+      meta: meta(5),
+      status: 'final',
+      code: { text: 'Blood pressure', coding: [{ code: '85354-9' }] },
+      effectiveDateTime: nowMinus(5),
+      component: [
+        { code: { text: 'Systolic', coding: [{ code: '8480-6' }] }, valueQuantity: { value: 158, unit: 'mmHg' } },
+        { code: { text: 'Diastolic', coding: [{ code: '8462-4' }] }, valueQuantity: { value: 94, unit: 'mmHg' } },
+      ],
+      interpretation: [{ coding: [{ code: 'H', display: 'High' }] }],
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'Observation',
+      id: 'obs-egfr',
+      meta: meta(14),
+      status: 'final',
+      code: { text: 'eGFR', coding: [{ code: '62238-1' }] },
+      effectiveDateTime: nowMinus(14),
+      valueQuantity: { value: 48, unit: 'mL/min/1.73m2' },
+      interpretation: [{ coding: [{ code: 'L', display: 'Low' }] }],
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'Observation',
+      id: 'obs-ldl',
+      meta: meta(60),
+      status: 'final',
+      code: { text: 'LDL cholesterol', coding: [{ code: '13457-7' }] },
+      effectiveDateTime: nowMinus(60),
+      valueQuantity: { value: 132, unit: 'mg/dL' },
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'MedicationRequest',
+      id: 'med-metformin',
+      meta: meta(30),
+      status: 'active',
+      intent: 'order',
+      medicationCodeableConcept: { text: 'Metformin 1000 mg tablet', coding: [{ code: '860975', display: 'Metformin 1000 mg' }] },
+      dosageInstruction: [{ text: '1 tablet by mouth twice daily with meals' }],
+      authoredOn: nowMinus(30),
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'MedicationRequest',
+      id: 'med-glipizide',
+      meta: meta(30),
+      status: 'active',
+      intent: 'order',
+      medicationCodeableConcept: { text: 'Glipizide 10 mg tablet', coding: [{ code: '310489' }] },
+      dosageInstruction: [{ text: '1 tablet by mouth daily before breakfast' }],
+      authoredOn: nowMinus(30),
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'MedicationRequest',
+      id: 'med-lisinopril',
+      meta: meta(45),
+      status: 'active',
+      intent: 'order',
+      medicationCodeableConcept: { text: 'Lisinopril 20 mg tablet', coding: [{ code: '314077' }] },
+      dosageInstruction: [{ text: '1 tablet by mouth daily' }],
+      authoredOn: nowMinus(45),
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'MedicationRequest',
+      id: 'med-atorvastatin',
+      meta: meta(60),
+      status: 'active',
+      intent: 'order',
+      medicationCodeableConcept: { text: 'Atorvastatin 40 mg tablet', coding: [{ code: '617312' }] },
+      dosageInstruction: [{ text: '1 tablet by mouth at bedtime' }],
+      authoredOn: nowMinus(60),
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'AllergyIntolerance',
+      id: 'allergy-sulfa',
+      meta: meta(365),
+      clinicalStatus: { coding: [{ code: 'active' }] },
+      verificationStatus: { coding: [{ code: 'confirmed' }] },
+      criticality: 'high',
+      category: ['medication'],
+      code: { text: 'Sulfa antibiotics', coding: [{ code: '387406002' }] },
+      patient: { reference: `Patient/${pid}` },
+      reaction: [{ manifestation: [{ text: 'Hives' }], severity: 'moderate', description: 'Widespread urticaria' }],
+    },
+    {
+      resourceType: 'Encounter',
+      id: 'enc-recent',
+      meta: meta(5),
+      status: 'finished',
+      class: { code: 'AMB', display: 'ambulatory' },
+      type: [{ text: 'Primary care follow-up' }],
+      period: { start: nowMinus(5), end: nowMinus(5) },
+      reasonCode: [{ text: 'Diabetes management' }],
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'CarePlan',
+      id: 'cp-dm',
+      meta: meta(30),
+      status: 'active',
+      intent: 'plan',
+      title: 'Diabetes Self-Management Plan',
+      description: 'Lifestyle, medication adherence, and quarterly labs',
+      subject: { reference: `Patient/${pid}` },
+      activity: [
+        { detail: { description: 'Check blood glucose twice daily', status: 'in-progress' } },
+        { detail: { description: 'Annual diabetic retinal exam', status: 'not-started' } },
+      ],
+    },
+    {
+      resourceType: 'Procedure',
+      id: 'proc-foot',
+      meta: meta(180),
+      status: 'completed',
+      code: { text: 'Diabetic foot examination' },
+      performedDateTime: nowMinus(180),
+      subject: { reference: `Patient/${pid}` },
+    },
+  ];
+  return {
+    id: pid,
+    mrn: 'MRN-10042',
+    firstName: 'Eleanor',
+    lastName: 'Park',
+    dob: '1958-04-12',
+    sex: 'female',
+    riskLevel: 'high',
+    lastEncounterDate: nowMinus(5),
+    primaryCondition: 'Type 2 Diabetes with uncontrolled A1c',
+    bundle: bundleFor(pid, resources),
+  };
+})();
+
+/* -----------------------------------------------------------
+   Patient 2 — Marcus Delgado, recent MI, post-discharge
+   ----------------------------------------------------------- */
+const marcus: SyntheticPatient = (() => {
+  const pid = 'pt-marcus-delgado';
+  const resources: FHIRResource[] = [
+    {
+      resourceType: 'Patient',
+      id: pid,
+      meta: meta(1),
+      name: [{ family: 'Delgado', given: ['Marcus'], use: 'official' }],
+      gender: 'male',
+      birthDate: '1967-09-03',
+      identifier: [{ system: 'mrn', value: 'MRN-20881' }],
+      address: [{ line: ['17 Harbor St'], city: 'Cambridge', state: 'MA', postalCode: '02139' }],
+    },
+    {
+      resourceType: 'Condition',
+      id: 'cond-mi',
+      meta: meta(10),
+      clinicalStatus: { coding: [{ code: 'active' }] },
+      code: { text: 'Acute ST-elevation myocardial infarction', coding: [{ code: '401303003' }] },
+      onsetDateTime: nowMinus(10),
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'Condition',
+      id: 'cond-cad',
+      meta: meta(365),
+      clinicalStatus: { coding: [{ code: 'active' }] },
+      code: { text: 'Coronary artery disease', coding: [{ code: '53741008' }] },
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'Condition',
+      id: 'cond-hld',
+      meta: meta(365),
+      clinicalStatus: { coding: [{ code: 'active' }] },
+      code: { text: 'Hyperlipidemia' },
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'Encounter',
+      id: 'enc-discharge',
+      meta: meta(3),
+      status: 'finished',
+      class: { code: 'IMP', display: 'inpatient' },
+      type: [{ text: 'Cardiology hospitalization' }],
+      period: { start: nowMinus(10), end: nowMinus(3) },
+      reasonCode: [{ text: 'STEMI, PCI with drug-eluting stent' }],
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'Procedure',
+      id: 'proc-pci',
+      meta: meta(9),
+      status: 'completed',
+      code: { text: 'Percutaneous coronary intervention with drug-eluting stent' },
+      performedDateTime: nowMinus(9),
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'Observation',
+      id: 'obs-tropo',
+      meta: meta(10),
+      status: 'final',
+      code: { text: 'Troponin I', coding: [{ code: '10839-9' }] },
+      effectiveDateTime: nowMinus(10),
+      valueQuantity: { value: 12.4, unit: 'ng/mL' },
+      interpretation: [{ coding: [{ code: 'H' }] }],
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'Observation',
+      id: 'obs-ldl2',
+      meta: meta(7),
+      status: 'final',
+      code: { text: 'LDL cholesterol', coding: [{ code: '13457-7' }] },
+      effectiveDateTime: nowMinus(7),
+      valueQuantity: { value: 148, unit: 'mg/dL' },
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'Observation',
+      id: 'obs-bp2',
+      meta: meta(3),
+      status: 'final',
+      code: { text: 'Blood pressure', coding: [{ code: '85354-9' }] },
+      effectiveDateTime: nowMinus(3),
+      component: [
+        { code: { text: 'Systolic', coding: [{ code: '8480-6' }] }, valueQuantity: { value: 138, unit: 'mmHg' } },
+        { code: { text: 'Diastolic', coding: [{ code: '8462-4' }] }, valueQuantity: { value: 86, unit: 'mmHg' } },
+      ],
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'MedicationRequest',
+      id: 'med-asa',
+      meta: meta(3),
+      status: 'active',
+      intent: 'order',
+      medicationCodeableConcept: { text: 'Aspirin 81 mg tablet' },
+      dosageInstruction: [{ text: '1 tablet by mouth daily' }],
+      authoredOn: nowMinus(3),
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'MedicationRequest',
+      id: 'med-clopidogrel',
+      meta: meta(3),
+      status: 'active',
+      intent: 'order',
+      medicationCodeableConcept: { text: 'Clopidogrel 75 mg tablet' },
+      dosageInstruction: [{ text: '1 tablet by mouth daily for 12 months' }],
+      authoredOn: nowMinus(3),
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'MedicationRequest',
+      id: 'med-metoprolol',
+      meta: meta(3),
+      status: 'active',
+      intent: 'order',
+      medicationCodeableConcept: { text: 'Metoprolol succinate 50 mg tablet' },
+      dosageInstruction: [{ text: '1 tablet by mouth daily' }],
+      authoredOn: nowMinus(3),
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'MedicationRequest',
+      id: 'med-atorva2',
+      meta: meta(3),
+      status: 'active',
+      intent: 'order',
+      medicationCodeableConcept: { text: 'Atorvastatin 80 mg tablet' },
+      dosageInstruction: [{ text: '1 tablet by mouth at bedtime' }],
+      authoredOn: nowMinus(3),
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'MedicationRequest',
+      id: 'med-warfarin',
+      meta: meta(45),
+      status: 'active',
+      intent: 'order',
+      medicationCodeableConcept: { text: 'Warfarin 5 mg tablet' },
+      dosageInstruction: [{ text: '1 tablet by mouth daily' }],
+      authoredOn: nowMinus(45),
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'AllergyIntolerance',
+      id: 'allergy-nkda',
+      meta: meta(900),
+      clinicalStatus: { coding: [{ code: 'active' }] },
+      code: { text: 'No known drug allergies' },
+      criticality: 'low',
+      patient: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'CarePlan',
+      id: 'cp-cardiac',
+      meta: meta(3),
+      status: 'active',
+      intent: 'plan',
+      title: 'Post-MI Cardiac Rehabilitation',
+      description: 'Secondary prevention, cardiac rehab enrollment, dual antiplatelet therapy',
+      subject: { reference: `Patient/${pid}` },
+      activity: [
+        { detail: { description: 'Cardiac rehab 3x/week for 12 weeks', status: 'not-started' } },
+        { detail: { description: 'Follow-up cardiology visit in 1 week', status: 'scheduled' } },
+      ],
+    },
+  ];
+  return {
+    id: pid,
+    mrn: 'MRN-20881',
+    firstName: 'Marcus',
+    lastName: 'Delgado',
+    dob: '1967-09-03',
+    sex: 'male',
+    riskLevel: 'high',
+    lastEncounterDate: nowMinus(3),
+    primaryCondition: 'STEMI s/p PCI — post-discharge',
+    bundle: bundleFor(pid, resources),
+  };
+})();
+
+/* -----------------------------------------------------------
+   Patient 3 — Amina Haddad, routine primary care
+   ----------------------------------------------------------- */
+const amina: SyntheticPatient = (() => {
+  const pid = 'pt-amina-haddad';
+  const resources: FHIRResource[] = [
+    {
+      resourceType: 'Patient',
+      id: pid,
+      meta: meta(30),
+      name: [{ family: 'Haddad', given: ['Amina'], use: 'official' }],
+      gender: 'female',
+      birthDate: '1985-11-22',
+      identifier: [{ system: 'mrn', value: 'MRN-30233' }],
+      address: [{ line: ['88 Riverview Rd'], city: 'Somerville', state: 'MA', postalCode: '02144' }],
+    },
+    {
+      resourceType: 'Condition',
+      id: 'cond-asthma',
+      meta: meta(365),
+      clinicalStatus: { coding: [{ code: 'active' }] },
+      code: { text: 'Mild intermittent asthma' },
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'Observation',
+      id: 'obs-bp-a',
+      meta: meta(30),
+      status: 'final',
+      code: { text: 'Blood pressure' },
+      effectiveDateTime: nowMinus(30),
+      component: [
+        { code: { text: 'Systolic' }, valueQuantity: { value: 118, unit: 'mmHg' } },
+        { code: { text: 'Diastolic' }, valueQuantity: { value: 74, unit: 'mmHg' } },
+      ],
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'Observation',
+      id: 'obs-bmi-a',
+      meta: meta(30),
+      status: 'final',
+      code: { text: 'Body mass index', coding: [{ code: '39156-5' }] },
+      effectiveDateTime: nowMinus(30),
+      valueQuantity: { value: 24.1, unit: 'kg/m2' },
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'MedicationRequest',
+      id: 'med-albuterol',
+      meta: meta(180),
+      status: 'active',
+      intent: 'order',
+      medicationCodeableConcept: { text: 'Albuterol 90 mcg inhaler' },
+      dosageInstruction: [{ text: '2 puffs every 4-6 hours as needed for wheezing' }],
+      authoredOn: nowMinus(180),
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'Encounter',
+      id: 'enc-wellness',
+      meta: meta(30),
+      status: 'finished',
+      class: { code: 'AMB' },
+      type: [{ text: 'Annual wellness visit' }],
+      period: { start: nowMinus(30), end: nowMinus(30) },
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'AllergyIntolerance',
+      id: 'allergy-pollen',
+      meta: meta(400),
+      clinicalStatus: { coding: [{ code: 'active' }] },
+      code: { text: 'Seasonal pollen' },
+      criticality: 'low',
+      category: ['environment'],
+      patient: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'CarePlan',
+      id: 'cp-wellness',
+      meta: meta(30),
+      status: 'active',
+      intent: 'plan',
+      title: 'Preventive Care Plan',
+      description: 'Annual screenings and lifestyle counseling',
+      subject: { reference: `Patient/${pid}` },
+      activity: [{ detail: { description: 'Cervical cancer screening due', status: 'not-started' } }],
+    },
+  ];
+  return {
+    id: pid,
+    mrn: 'MRN-30233',
+    firstName: 'Amina',
+    lastName: 'Haddad',
+    dob: '1985-11-22',
+    sex: 'female',
+    riskLevel: 'low',
+    lastEncounterDate: nowMinus(30),
+    primaryCondition: 'Routine preventive care',
+    bundle: bundleFor(pid, resources),
+  };
+})();
+
+/* -----------------------------------------------------------
+   Patient 4 — Robert Ngo, complex polypharmacy + sparse data
+   ----------------------------------------------------------- */
+const robert: SyntheticPatient = (() => {
+  const pid = 'pt-robert-ngo';
+  const resources: FHIRResource[] = [
+    {
+      resourceType: 'Patient',
+      id: pid,
+      meta: meta(180),
+      name: [{ family: 'Ngo', given: ['Robert'], use: 'official' }],
+      gender: 'male',
+      birthDate: '1949-02-17',
+      identifier: [{ system: 'mrn', value: 'MRN-40112' }],
+      address: [{ line: ['5 Grove Pl'], city: 'Quincy', state: 'MA', postalCode: '02169' }],
+    },
+    {
+      resourceType: 'Condition',
+      id: 'cond-afib',
+      meta: meta(700),
+      clinicalStatus: { coding: [{ code: 'active' }] },
+      code: { text: 'Atrial fibrillation' },
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'Condition',
+      id: 'cond-copd',
+      meta: meta(900),
+      clinicalStatus: { coding: [{ code: 'active' }] },
+      code: { text: 'Chronic obstructive pulmonary disease' },
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'MedicationRequest',
+      id: 'med-warf',
+      meta: meta(180),
+      status: 'active',
+      intent: 'order',
+      medicationCodeableConcept: { text: 'Warfarin 5 mg tablet' },
+      dosageInstruction: [{ text: '1 tablet by mouth daily' }],
+      authoredOn: nowMinus(180),
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'MedicationRequest',
+      id: 'med-apix',
+      meta: meta(20),
+      status: 'active',
+      intent: 'order',
+      medicationCodeableConcept: { text: 'Apixaban 5 mg tablet' },
+      dosageInstruction: [{ text: '1 tablet by mouth twice daily' }],
+      authoredOn: nowMinus(20),
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'MedicationRequest',
+      id: 'med-tiotrop',
+      meta: meta(200),
+      status: 'active',
+      intent: 'order',
+      medicationCodeableConcept: { text: 'Tiotropium 18 mcg inhaler' },
+      dosageInstruction: [{ text: '1 inhalation daily' }],
+      authoredOn: nowMinus(200),
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'AllergyIntolerance',
+      id: 'allergy-pcn',
+      meta: meta(1200),
+      clinicalStatus: { coding: [{ code: 'active' }] },
+      code: { text: 'Penicillin' },
+      criticality: 'high',
+      category: ['medication'],
+      reaction: [{ manifestation: [{ text: 'Anaphylaxis' }], severity: 'severe' }],
+      patient: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'Encounter',
+      id: 'enc-last',
+      meta: meta(180),
+      status: 'finished',
+      class: { code: 'AMB' },
+      type: [{ text: 'Cardiology follow-up' }],
+      period: { start: nowMinus(180), end: nowMinus(180) },
+      subject: { reference: `Patient/${pid}` },
+    },
+  ];
+  return {
+    id: pid,
+    mrn: 'MRN-40112',
+    firstName: 'Robert',
+    lastName: 'Ngo',
+    dob: '1949-02-17',
+    sex: 'male',
+    riskLevel: 'high',
+    lastEncounterDate: nowMinus(180),
+    primaryCondition: 'Atrial fibrillation with overlapping anticoagulants',
+    bundle: bundleFor(pid, resources),
+  };
+})();
+
+/* -----------------------------------------------------------
+   Patient 5 — Jade Whitaker, moderate, COPD + mild HTN
+   ----------------------------------------------------------- */
+const jade: SyntheticPatient = (() => {
+  const pid = 'pt-jade-whitaker';
+  const resources: FHIRResource[] = [
+    {
+      resourceType: 'Patient',
+      id: pid,
+      meta: meta(14),
+      name: [{ family: 'Whitaker', given: ['Jade'], use: 'official' }],
+      gender: 'female',
+      birthDate: '1972-07-05',
+      identifier: [{ system: 'mrn', value: 'MRN-50917' }],
+      address: [{ line: ['200 Forest Park'], city: 'Medford', state: 'MA', postalCode: '02155' }],
+    },
+    {
+      resourceType: 'Condition',
+      id: 'cond-copd-j',
+      meta: meta(365),
+      clinicalStatus: { coding: [{ code: 'active' }] },
+      code: { text: 'COPD, moderate' },
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'Condition',
+      id: 'cond-htn-j',
+      meta: meta(365),
+      clinicalStatus: { coding: [{ code: 'active' }] },
+      code: { text: 'Hypertension, well-controlled' },
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'Observation',
+      id: 'obs-fev1',
+      meta: meta(30),
+      status: 'final',
+      code: { text: 'FEV1 percent predicted' },
+      effectiveDateTime: nowMinus(30),
+      valueQuantity: { value: 62, unit: '%' },
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'Observation',
+      id: 'obs-bp-j',
+      meta: meta(14),
+      status: 'final',
+      code: { text: 'Blood pressure' },
+      effectiveDateTime: nowMinus(14),
+      component: [
+        { code: { text: 'Systolic' }, valueQuantity: { value: 128, unit: 'mmHg' } },
+        { code: { text: 'Diastolic' }, valueQuantity: { value: 82, unit: 'mmHg' } },
+      ],
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'MedicationRequest',
+      id: 'med-fluti',
+      meta: meta(60),
+      status: 'active',
+      intent: 'order',
+      medicationCodeableConcept: { text: 'Fluticasone/salmeterol 250/50 inhaler' },
+      dosageInstruction: [{ text: '1 puff twice daily' }],
+      authoredOn: nowMinus(60),
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'MedicationRequest',
+      id: 'med-losart',
+      meta: meta(120),
+      status: 'active',
+      intent: 'order',
+      medicationCodeableConcept: { text: 'Losartan 50 mg tablet' },
+      dosageInstruction: [{ text: '1 tablet by mouth daily' }],
+      authoredOn: nowMinus(120),
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'Encounter',
+      id: 'enc-j',
+      meta: meta(14),
+      status: 'finished',
+      class: { code: 'AMB' },
+      type: [{ text: 'Pulmonology follow-up' }],
+      period: { start: nowMinus(14), end: nowMinus(14) },
+      subject: { reference: `Patient/${pid}` },
+    },
+    {
+      resourceType: 'CarePlan',
+      id: 'cp-j',
+      meta: meta(14),
+      status: 'active',
+      intent: 'plan',
+      title: 'COPD management plan',
+      description: 'Smoking cessation, inhaler technique, annual influenza vaccination',
+      subject: { reference: `Patient/${pid}` },
+      activity: [
+        { detail: { description: 'Influenza vaccination this season', status: 'not-started' } },
+        { detail: { description: 'Pulmonary rehabilitation referral', status: 'scheduled' } },
+      ],
+    },
+  ];
+  return {
+    id: pid,
+    mrn: 'MRN-50917',
+    firstName: 'Jade',
+    lastName: 'Whitaker',
+    dob: '1972-07-05',
+    sex: 'female',
+    riskLevel: 'moderate',
+    lastEncounterDate: nowMinus(14),
+    primaryCondition: 'COPD, moderate — stable',
+    bundle: bundleFor(pid, resources),
+  };
+})();
+
+export const SYNTHETIC_PATIENTS: SyntheticPatient[] = [eleanor, marcus, amina, robert, jade];
+
+export const DEMO_SCENARIOS: ScenarioPreset[] = [
+  {
+    id: 'scn-routine',
+    name: 'Routine Care',
+    description: 'Low-acuity patient with complete documentation. Expect a clean, confident brief with minimal flags.',
+    riskProfile: 'low',
+    dataCompleteness: 'complete',
+    affectedPatients: [amina.id, jade.id],
+    highlights: [
+      'Primary care follow-up with stable vitals',
+      'Preventive screenings tracked on care plan',
+      'Low escalation probability',
+    ],
+  },
+  {
+    id: 'scn-med-conflict',
+    name: 'Medication Conflict',
+    description: 'Complex polypharmacy with overlapping anticoagulants and a drug-allergy concern.',
+    riskProfile: 'high',
+    dataCompleteness: 'partial',
+    affectedPatients: [robert.id, marcus.id],
+    highlights: [
+      'Overlapping warfarin + DOAC detected',
+      'Allergy conflict surfaced during reconciliation',
+      'Review-needed safety status triggered',
+    ],
+  },
+  {
+    id: 'scn-sparse',
+    name: 'Sparse Data Escalation',
+    description: 'Incomplete chart with missing recent labs and visits. Safety agent forces review-needed state.',
+    riskProfile: 'moderate',
+    dataCompleteness: 'sparse',
+    affectedPatients: [robert.id],
+    highlights: [
+      'Missing recent encounter and labs',
+      'Confidence scored below threshold',
+      'Safety agent escalates for human review',
+    ],
+  },
+];

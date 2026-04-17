@@ -1,0 +1,100 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Patient {
+  id                String         @id
+  mrn               String         @unique
+  firstName         String
+  lastName          String
+  dob               String
+  sex               String
+  age               Int
+  riskLevel         String
+  lastEncounterDate String
+  primaryCondition  String
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  resources         FHIRResource[]
+  briefs            Brief[]
+}
+
+model FHIRResource {
+  id           String          @id @default(cuid())
+  patientId    String
+  resourceType String
+  fhirId       String
+  version      String?
+  lastUpdated  DateTime        @default(now())
+  json         String
+  summary      String
+  category     String
+  patient      Patient         @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  citations    BriefCitation[]
+
+  @@index([patientId])
+  @@index([resourceType])
+}
+
+model Brief {
+  id                     String          @id @default(cuid())
+  patientId              String
+  mode                   String
+  status                 String
+  safetyStatus           String
+  confidence             Float
+  summary                String
+  recommendedNextAction  String
+  patientFriendlySummary String?
+  sections               String
+  agentRuns              String
+  createdAt              DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
+  patient                Patient         @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  citations              BriefCitation[]
+
+  @@index([patientId])
+}
+
+model BriefCitation {
+  id         String       @id @default(cuid())
+  briefId    String
+  resourceId String
+  sectionKey String
+  claim      String
+  evidence   String
+  confidence Float
+  brief      Brief        @relation(fields: [briefId], references: [id], onDelete: Cascade)
+  resource   FHIRResource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@index([briefId])
+  @@index([resourceId])
+}
+
+model Scenario {
+  id               String  @id
+  name             String
+  description      String
+  riskProfile      String
+  dataCompleteness String
+  presetJson       String
+  isActive         Boolean @default(false)
+}
+
+model AgentRun {
+  id           String   @id @default(cuid())
+  briefId      String
+  agentName    String
+  status       String
+  inputContext String
+  output       String
+  startedAt    DateTime @default(now())
+  completedAt  DateTime @default(now())
+
+  @@index([briefId])
+}
