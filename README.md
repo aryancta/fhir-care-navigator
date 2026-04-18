@@ -13,16 +13,6 @@ and 3 demo scenarios designed for a compelling judging walkthrough.
 
 ---
 
-## Screenshots
-
-> _Placeholders — populate after the first run (e.g. via `/screenshots`)._
-
-| Landing | Dashboard | Brief | Patient chart |
-| --- | --- | --- | --- |
-| `screenshots/landing.png` | `screenshots/dashboard.png` | `screenshots/brief.png` | `screenshots/chart.png` |
-
----
-
 ## What's inside
 
 | Area | Details |
